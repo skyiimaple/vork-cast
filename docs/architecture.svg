@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" role="img" aria-label="Vorkcast 架构图">
+  <title>Vorkcast 架构图</title>
+  <defs>
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#CBD5E1" opacity="0.55"/>
+    </pattern>
+    <filter id="card-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <filter id="focal-glow" x="-18%" y="-18%" width="136%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#2563EB" flood-opacity="0.16"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/></marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7C3AED"/></marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#059669"/></marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif; }
+    .flow-primary { animation: flowDash 1.4s linear infinite; }
+    .flow-async { animation: flowDash 2s linear infinite; }
+    .flow-store { animation: flowDash 1.8s linear infinite; }
+    .pulse-ring { transform-box: fill-box; transform-origin: center; animation: pulseRing 2.2s ease-out infinite; }
+    .fade-in { animation: fadeIn 0.7s ease-out both; }
+    @keyframes flowDash { to { stroke-dashoffset: -24; } }
+    @keyframes pulseRing { 0% { transform: scale(1); opacity: 0.75; } 100% { transform: scale(2.4); opacity: 0; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-primary, .flow-async, .flow-store, .pulse-ring, .fade-in { animation: none; }
+    }
+  </style>
+
+  <!-- Canvas -->
+  <rect x="0.75" y="0.75" width="978.5" height="468.5" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="1" y="1" width="978" height="468" rx="14" fill="url(#dot-grid)"/>
+
+  <!-- Header -->
+  <text x="32" y="34" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#2563EB">VORKCAST · MACOS NATIVE</text>
+  <text x="32" y="60" font-size="22" font-weight="700" fill="#0F172A">Vorkcast 架构图</text>
+  <text x="32" y="81" font-size="12.5" fill="#64748B">纯原生 SwiftUI + AppKit 效率工作台 · 常驻主窗口 + 快捷浮窗双模式 · 本地数据优先</text>
+  <line x1="32" y1="96" x2="948" y2="96" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="28" y="122" width="272" height="292" rx="10" fill="#FFFFFF" fill-opacity="0.72" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="42" y="142" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#475569">Vorkcast App 壳层 (Sources/Vorkcast)</text>
+  <rect x="348" y="122" width="360" height="292" rx="10" fill="#FFFFFF" fill-opacity="0.72" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="362" y="142" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#475569">VorkcastCore 核心与业务模块</text>
+  <rect x="756" y="122" width="196" height="292" rx="10" fill="#FFFFFF" fill-opacity="0.72" stroke="#CBD5E1" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="770" y="142" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#475569">macOS 原生框架与本地存储</text>
+  <path id="edge-0" d="M 164 230 L 164 248" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="7 5" class="flow-primary" marker-end="url(#arrow-blue)" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="edge-1" d="M 164 316 L 164 332" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#arrow-slate)" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="edge-2" d="M 282 192 L 368 192" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="7 5" class="flow-primary" marker-end="url(#arrow-blue)" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle r="3.4" fill="#2563EB"><animateMotion dur="3.0s" begin="0.70s" repeatCount="indefinite"><mpath href="#edge-2"/></animateMotion></circle>
+  <path id="edge-3" d="M 282 280 L 368 280" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="7 5" class="flow-primary" marker-end="url(#arrow-blue)" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle r="3.4" fill="#2563EB"><animateMotion dur="3.0s" begin="1.05s" repeatCount="indefinite"><mpath href="#edge-3"/></animateMotion></circle>
+  <path id="edge-4" d="M 282 364 L 368 364" fill="none" stroke="#7C3AED" stroke-width="1.8" stroke-dasharray="5 5" class="flow-async" marker-end="url(#arrow-violet)" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle r="3.4" fill="#7C3AED"><animateMotion dur="3.0s" begin="1.40s" repeatCount="indefinite"><mpath href="#edge-4"/></animateMotion></circle>
+  <path id="edge-5" d="M 688 192 L 774 192" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#arrow-slate)" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="edge-6" d="M 688 278 L 774 278" fill="none" stroke="#059669" stroke-width="1.8" stroke-dasharray="6 4" class="flow-store" marker-end="url(#arrow-emerald)" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle r="3.4" fill="#059669"><animateMotion dur="3.0s" begin="2.10s" repeatCount="indefinite"><mpath href="#edge-6"/></animateMotion></circle>
+  <path id="edge-7" d="M 688 296 L 731 296 L 731 360 L 774 360" fill="none" stroke="#059669" stroke-width="1.8" stroke-dasharray="6 4" class="flow-store" marker-end="url(#arrow-emerald)" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="307.0" y="182.0" width="36.0" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="325" y="194.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">热键</text>
+  <rect x="307.0" y="270.0" width="36.0" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="325" y="282.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">状态</text>
+  <rect x="713.0" y="268.0" width="36.0" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="731" y="280.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">SQL</text>
+  <g class="fade-in" style="animation-delay:0.00s">
+    <rect x="46" y="158" width="236" height="72" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" filter="url(#focal-glow)"/>
+    <circle cx="268" cy="172" r="4" fill="#2563EB" class="pulse-ring"/>
+    <circle cx="268" cy="172" r="3.5" fill="#2563EB"/>
+    <rect x="56" y="167" width="30.0" height="16" rx="4" fill="#2563EB"/>
+    <text x="71.0" y="178.5" text-anchor="middle" font-size="9" font-weight="700" fill="#FFFFFF">APP</text>
+    <text x="58" y="201" font-size="13" font-weight="700" fill="#0F172A">AppDelegate &amp; Hotkey</text>
+    <text x="58" y="218" font-size="10.5" fill="#64748B">⌥ Space · 托盘 · 全局热键</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.05s">
+    <rect x="46" y="248" width="236" height="68" rx="8" fill="#F0F9FF" stroke="#0284C7" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="56" y="257" width="30.0" height="16" rx="4" fill="#E0F2FE"/>
+    <text x="71.0" y="268.5" text-anchor="middle" font-size="9" font-weight="700" fill="#0369A1">UI</text>
+    <text x="58" y="291" font-size="13" font-weight="700" fill="#0F172A">双模式窗口控制器</text>
+    <text x="58" y="308" font-size="10.5" fill="#64748B">MainWindow + FloatingPanel</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.10s">
+    <rect x="46" y="332" width="236" height="64" rx="8" fill="#F0F9FF" stroke="#0284C7" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="56" y="341" width="48.4" height="16" rx="4" fill="#E0F2FE"/>
+    <text x="80.2" y="352.5" text-anchor="middle" font-size="9" font-weight="700" fill="#0369A1">ROUTER</text>
+    <text x="58" y="375" font-size="13" font-weight="700" fill="#0F172A">AppRouter &amp; SwiftUI</text>
+    <text x="58" y="392" font-size="10.5" fill="#64748B">CommandPalette · 主工作台界面</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.15s">
+    <rect x="368" y="158" width="320" height="68" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="378" y="167" width="35.6" height="16" rx="4" fill="#E2E8F0"/>
+    <text x="395.8" y="178.5" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">CORE</text>
+    <text x="380" y="201" font-size="13" font-weight="700" fill="#0F172A">Core 基础设施</text>
+    <text x="380" y="218" font-size="10.5" fill="#64748B">AppPaths · SQLite · Settings · 权限</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.20s">
+    <rect x="368" y="244" width="320" height="70" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="378" y="253" width="42.0" height="16" rx="4" fill="#E2E8F0"/>
+    <text x="399.0" y="264.5" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">M1-M2</text>
+    <text x="380" y="287" font-size="13" font-weight="700" fill="#0F172A">M1 / M2 效率模块</text>
+    <text x="380" y="304" font-size="10.5" fill="#64748B">Clipboard · Notes · Launcher · Shortcuts</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.25s">
+    <rect x="368" y="330" width="320" height="66" rx="8" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="378" y="339" width="42.0" height="16" rx="4" fill="#EDE9FE"/>
+    <text x="399.0" y="350.5" text-anchor="middle" font-size="9" font-weight="700" fill="#6D28D9">M3-M4</text>
+    <text x="380" y="373" font-size="13" font-weight="700" fill="#0F172A">M3 / M4 维护与智能体</text>
+    <text x="380" y="390" font-size="10.5" fill="#64748B">FileCleaner · Uninstaller · Agents (SSE)</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.30s">
+    <rect x="774" y="158" width="160" height="68" rx="8" fill="#F1F5F9" stroke="#475569" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="784" y="167" width="30.0" height="16" rx="4" fill="#E2E8F0"/>
+    <text x="799.0" y="178.5" text-anchor="middle" font-size="9" font-weight="700" fill="#1E293B">OS</text>
+    <text x="786" y="201" font-size="13" font-weight="700" fill="#0F172A">macOS 系统框架</text>
+    <text x="786" y="218" font-size="10.5" fill="#64748B">Carbon · AXUI · CryptoKit</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.35s">
+    <rect x="774" y="246" width="160" height="66" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="784" y="255" width="42.0" height="16" rx="4" fill="#D1FAE5"/>
+    <text x="805.0" y="266.5" text-anchor="middle" font-size="9" font-weight="700" fill="#047857">LOCAL</text>
+    <text x="786" y="289" font-size="13" font-weight="700" fill="#0F172A">SQLite &amp; 图片落盘</text>
+    <text x="786" y="306" font-size="10.5" fill="#64748B">剪贴板元数据与原图</text>
+  </g>
+  <g class="fade-in" style="animation-delay:0.40s">
+    <rect x="774" y="328" width="160" height="66" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="784" y="337" width="42.0" height="16" rx="4" fill="#D1FAE5"/>
+    <text x="805.0" y="348.5" text-anchor="middle" font-size="9" font-weight="700" fill="#047857">FILES</text>
+    <text x="786" y="371" font-size="13" font-weight="700" fill="#0F172A">Markdown 笔记</text>
+    <text x="786" y="388" font-size="10.5" fill="#64748B">纯文件 · 可接 Git/iCloud</text>
+  </g>
+  <line x1="32" y1="445" x2="54" y2="445" stroke="#2563EB" stroke-width="2"/>
+  <text x="60" y="448.5" font-size="10.5" fill="#64748B">主数据流 / 核心路径</text>
+  <line x1="205" y1="445" x2="227" y2="445" stroke="#7C3AED" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="233" y="448.5" font-size="10.5" fill="#64748B">内部包 / 异步流</text>
+  <line x1="356" y1="445" x2="378" y2="445" stroke="#059669" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="384" y="448.5" font-size="10.5" fill="#64748B">存储 / 持久化</text>
+  <circle cx="501" cy="445" r="4.2" fill="#EA580C"/>
+  <text x="524" y="448.5" font-size="10.5" fill="#64748B">外部服务 / 调用方</text>
+  <text x="948" y="448.5" text-anchor="end" font-size="10" fill="#94A3B8">vork ecosystem · animated SVG</text>
+</svg>

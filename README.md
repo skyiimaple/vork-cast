@@ -2,6 +2,8 @@
 
 轻量、纯原生 macOS 开发者效率工作台（SwiftUI + AppKit，零第三方依赖，**常驻主窗口 + 快捷浮窗双模式**，目标待机内存 < 50 MB）。
 
+![Vorkcast 架构图](./docs/architecture.svg)
+
 ## 设计原则
 
 - **纯原生零依赖**：仅使用 macOS 系统框架（`SwiftUI`、`AppKit`、`Carbon`、`CryptoKit`、`ApplicationServices`、`ServiceManagement`、`UniformTypeIdentifiers`、`sqlite3`），无 Electron / Node / 内置 WebView 常驻开销。
