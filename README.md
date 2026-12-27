@@ -1,81 +1,54 @@
 # Vorkcast
 
-轻量、纯原生 macOS 开发者效率工作台（**SwiftUI + AppKit**，零第三方依赖，**常驻主窗口 + 快捷浮窗双模式**，目标待机内存 < 50 MB）。
+轻量、纯原生 macOS 开发者效率工作台，基于 **SwiftUI + AppKit** 构建、零第三方依赖，支持**常驻主窗口 + 快捷浮窗双模式**与一键轻量模式切换，目标待机内存 `< 50 MB`。
 
-- **支持平台**：macOS 14+ / Swift 6.0+（仅需 Command Line Tools，无需完整 Xcode）
-
-## 核心特性
+## 架构概览
 
 ![Vorkcast 架构图](./docs/architecture.svg)
 
-- **纯原生零依赖**：仅使用 macOS 系统框架（`SwiftUI`、`AppKit`、`Carbon`、`CryptoKit`、`ApplicationServices`、`ServiceManagement`、`UniformTypeIdentifiers`、`sqlite3`），无 Electron / Node / 内置 WebView 常驻开销。
-- **常驻主窗口 + 快捷浮窗双模式（支持一键切换轻量模式）**：完整双模式下，打开主窗口时在 Dock 与菜单栏显示完整工作台（内嵌设置页，点外部不消失）；关闭主窗口（`✕` / `⌘W` / `⌘Q` / Dock 退出）时自动隐藏主窗口与 Dock 图标，仅保留状态栏图标、快捷浮窗与后台监听。开启**轻量模式**后静默常驻状态栏并释放主窗口内存，主快捷键（默认 `⌥ Space`）直接呼出快捷浮窗，设置页也在浮窗内打开。
-- **数据本地优先**：剪贴板元信息存本地 SQLite，图片原图落盘；Notes 直接以纯 Markdown 文件存储，可自由接入 iCloud Drive / Git / Obsidian。
+## 设计原则
 
-## 里程碑与模块状态
+- **纯原生零依赖**：仅依赖 macOS 系统框架（`SwiftUI`、`AppKit`、`Carbon`、`CryptoKit`、`ApplicationServices`、`ServiceManagement`、`UniformTypeIdentifiers`、`sqlite3`），无 Electron / Node / 常驻 WebView 开销。
+- **常驻主窗口 + 快捷浮窗双模式**：完整模式下打开主窗口显示 Dock 图标与完整工作台，关闭主窗口后自动收起仅保留菜单栏托盘与后台监听；开启**轻量模式**后启动静默驻留状态栏并释放主窗口内存，主快捷键（默认 `⌥ Space`）直接呼出快捷浮窗。
+- **数据本地优先**：剪贴板元信息存入本地 SQLite、图片原图落盘；Notes 以纯 Markdown 文件存储，可无缝接入 iCloud Drive、Git 或 Obsidian。
 
-| 阶段 | 状态 | 内容 |
+## 核心功能模块
+
+| 模块 | 状态 | 能力说明 |
 | --- | --- | --- |
-| **M1** | 已完成 | 原生悬浮面板骨架、全局热键（默认 `⌥ Space`）、MenuBar 托盘、内嵌设置页与权限自检、菜单展示自定义、粘贴板历史（分栏预览 + 图片落盘 + 来源 App 元信息 + 直贴）、Notes 本地 Markdown 快速笔记 |
-| **M2** | 已完成 | **快速启动器**（扫描目录 `package.json`，自动识别 `pnpm/yarn/bun/npm`、内联或终端运行脚本）、**当前应用快捷键查看**（`AXUIElement` + 自定义 JSON 补充表） |
-| **M3** | 已完成 | **文件清理**（Xcode/Homebrew/npm/pnpm/bun/pip/uv/Cargo/Go 缓存、日志、Downloads 大安装包与自定义目录）、**深度 App 卸载与孤儿残留检查**（含进程、`LaunchDaemons`/`LaunchAgents`、`PrivilegedHelperTools`、Library 缓存与按需提权清理） |
-| **M4** | 已完成 | **Hermes & Pi 智能体**（本地 CLI 与 OpenAI 兼容 HTTP SSE 流式对话、健康检测、工作目录上下文、文件清理/卸载结果一键交由 Agent 审核） |
-| **Future** | 预留扩展 | Notes 可选网页嵌套（懒加载 `WKWebView` + 闲置自动回收） |
+| 悬浮面板与系统托盘 | 已完成 | 全局热键（默认 `⌥ Space`）、MenuBar 托盘、内嵌设置页、权限自检与模块显隐自定义 |
+| 剪贴板历史 | 已完成 | 分栏预览、图片落盘、来源 App 元信息记录与一键直贴 |
+| 本地 Markdown Notes | 已完成 | 纯本地 Markdown 快速笔记与目录同步 |
+| 快速启动器 | 已完成 | 扫描目录 `package.json`，自动识别 `pnpm/yarn/bun/npm` 并内联或终端运行脚本 |
+| 当前应用快捷键查看 | 已完成 | 基于 `AXUIElement` 读取当前应用菜单快捷键，支持自定义 JSON 补充表 |
+| 文件清理与深度卸载 | 已完成 | 清理 Xcode/Homebrew/npm/pnpm/pip/Cargo/Go 缓存及大安装包；检测 App 进程、LaunchAgents/Daemons 与残留文件并支持按需提权清理 |
+| Hermes & Pi 智能体 | 已完成 | 支持本地 CLI 与 OpenAI 兼容 HTTP SSE 流式对话、健康检测、工作目录上下文，以及将清理/卸载结果一键交由 Agent 审核 |
 
-## 使用说明、快捷键与系统权限
-
-### 默认快捷键
-
-| 功能 | 默认快捷键 |
-| --- | --- |
-| 显示 / 隐藏主窗口 | `⌥ Space`（可在设置中自定义录制） |
-| 快捷浮窗：快速启动器 | `⌥⌘ P`（可在设置中自定义/开关） |
-| 快捷浮窗：粘贴板历史 | `⌥⌘ V`（可在设置中自定义/开关） |
-| 快捷浮窗：当前应用快捷键 | `⌥⌘ K`（可在设置中自定义录制） |
-| 打开内嵌设置页 | `⌘ ,` |
-| 关闭 / 隐藏常驻主窗口（保持浮窗与后台监听运行） | `⌘ W` 或 `⌘ Q` |
-| 彻底退出 Vorkcast | `⌥⌘ Q` 或状态栏菜单「彻底退出 Vorkcast」 |
-
-### 系统权限说明
-
-- **辅助功能（Accessibility）**：用于剪贴板选中条目后自动发送 `⌘V` 粘贴回原应用，以及 `App Shortcuts Viewer` 读取当前应用菜单栏快捷键。
-- **完全磁盘访问权限（Full Disk Access）**：用于 `File Cleaner` 和 `App Uninstaller` 访问系统缓存与受保护目录。可在设置页（`⌘ ,`）的权限自检面板查看状态并一键跳转授权。
-
-## 技术栈与目录结构
+## 目录结构
 
 ```text
 vork-cast/
-├── Package.swift
-├── Resources/Info.plist
-├── docs/architecture.svg
-├── scripts/bundle.sh
-├── Sources/
-│   ├── VorkcastCore/
-│   │   ├── Core/        # AppPaths / ExecutableResolver / HotkeyDescriptor / PermissionChecker / SQLiteDatabase / SettingsStore
-│   │   └── Modules/     # Agents / AppUninstaller / Clipboard / FileCleaner / Notes / ProjectLauncher / ShortcutViewer
-│   └── Vorkcast/
-│       ├── App/
-│       └── UI/
-└── Tests/VorkcastCoreTests/
+├── Package.swift     # Swift Package 工程定义
+├── Sources/          # SwiftUI / AppKit 应用源码与各效率模块
+├── Resources/        # 应用图标与本地资源
+├── Tests/            # 单元测试
+├── docs/             # 架构图与设计文档
+└── scripts/          # 本地打包与辅助脚本
 ```
 
-## 本地开发与打包构建
+## 快速开始
+
+### 环境要求
+
+- macOS（支持 SwiftUI / AppKit 原生 API）
+- Xcode / Swift 工具链
+
+### 本地构建与运行
 
 ```bash
-# 编译
 swift build
-
-# 运行单元测试（Swift Testing）
 swift test
-
-# 一次性配置本地签名证书（推荐：避免每次重新打包后辅助功能/磁盘权限失效）
-./scripts/setup-signing.sh
-
-# 打包为可双击运行的 .app
-./scripts/bundle.sh
-
-# 启动应用
-open dist/Vorkcast.app
+swift run
 ```
 
-- 打包产物路径：`dist/Vorkcast.app`。
+> 首次使用快捷键监听、当前应用快捷键读取或剪贴板直贴时，按应用内「权限自检」引导授予辅助功能（Accessibility）权限即可。
