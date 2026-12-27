@@ -1,18 +1,44 @@
+<div align="center">
+
 # Vorkcast
 
-轻量、纯原生 macOS 开发者效率工作台，基于 **SwiftUI + AppKit** 构建、零第三方依赖，支持**常驻主窗口 + 快捷浮窗双模式**与一键轻量模式切换，目标待机内存 `< 50 MB`。
+轻量、纯原生 macOS 开发者效率工作台 · SwiftUI + AppKit 零第三方依赖
 
-## 架构概览
+[核心特性](#核心特性) · [快速上手](#快速上手) · [功能模块与结构](#功能模块与工程结构)
 
-![Vorkcast 架构图](./docs/architecture.svg)
+<br />
 
-## 设计原则
+<img alt="Vorkcast 架构图" src="./docs/architecture.svg" width="100%" />
 
-- **纯原生零依赖**：仅依赖 macOS 系统框架（`SwiftUI`、`AppKit`、`Carbon`、`CryptoKit`、`ApplicationServices`、`ServiceManagement`、`UniformTypeIdentifiers`、`sqlite3`），无 Electron / Node / 常驻 WebView 开销。
-- **常驻主窗口 + 快捷浮窗双模式**：完整模式下打开主窗口显示 Dock 图标与完整工作台，关闭主窗口后自动收起仅保留菜单栏托盘与后台监听；开启**轻量模式**后启动静默驻留状态栏并释放主窗口内存，主快捷键（默认 `⌥ Space`）直接呼出快捷浮窗。
+<sub>常驻主窗口 + 快捷浮窗双模式 · 一键轻量模式 · 目标待机内存 &lt; 50 MB</sub>
+
+</div>
+
+<br />
+
+## 核心特性
+
+- **纯原生零依赖**：仅使用 macOS 系统框架（`SwiftUI`、`AppKit`、`Carbon`、`CryptoKit`、`ApplicationServices`、`ServiceManagement`、`UniformTypeIdentifiers`、`sqlite3`），无 Electron / Node / 常驻 WebView 开销。
+- **双模式与一键轻量模式**：完整模式提供主窗口与工作台，关闭主窗口后自动收起仅保留菜单栏托盘；开启轻量模式后静默驻留状态栏释放内存，`⌥ Space` 直接呼出快捷浮窗。
 - **数据本地优先**：剪贴板元信息存入本地 SQLite、图片原图落盘；Notes 以纯 Markdown 文件存储，可无缝接入 iCloud Drive、Git 或 Obsidian。
+- **开发者效率与 Agent 协同**：集成剪贴板历史、Markdown Notes、项目脚本快速启动器、当前应用快捷键查看、开发缓存清理与深度卸载，以及 Hermes & Pi 智能体流式对话。
 
-## 核心功能模块
+## 快速上手
+
+```bash
+swift build
+swift test
+swift run
+```
+
+> 运行要求：macOS 与 Xcode / Swift 工具链。首次使用全局热键、当前应用快捷键读取或剪贴板直贴时，按应用内「权限自检」引导授予辅助功能（Accessibility）权限即可。
+
+## 功能模块与工程结构
+
+<details>
+<summary>查看全部 7 大功能模块与目录结构</summary>
+
+<br />
 
 | 模块 | 状态 | 能力说明 |
 | --- | --- | --- |
@@ -24,8 +50,6 @@
 | 文件清理与深度卸载 | 已完成 | 清理 Xcode/Homebrew/npm/pnpm/pip/Cargo/Go 缓存及大安装包；检测 App 进程、LaunchAgents/Daemons 与残留文件并支持按需提权清理 |
 | Hermes & Pi 智能体 | 已完成 | 支持本地 CLI 与 OpenAI 兼容 HTTP SSE 流式对话、健康检测、工作目录上下文，以及将清理/卸载结果一键交由 Agent 审核 |
 
-## 目录结构
-
 ```text
 vork-cast/
 ├── Package.swift     # Swift Package 工程定义
@@ -36,19 +60,4 @@ vork-cast/
 └── scripts/          # 本地打包与辅助脚本
 ```
 
-## 快速开始
-
-### 环境要求
-
-- macOS（支持 SwiftUI / AppKit 原生 API）
-- Xcode / Swift 工具链
-
-### 本地构建与运行
-
-```bash
-swift build
-swift test
-swift run
-```
-
-> 首次使用快捷键监听、当前应用快捷键读取或剪贴板直贴时，按应用内「权限自检」引导授予辅助功能（Accessibility）权限即可。
+</details>
