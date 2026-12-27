@@ -152,7 +152,10 @@ struct MainWorkspaceView: View {
                         notesStore: container.notesStore,
                         isInFloatingPanel: false,
                         onBack: {},
-                        onDismiss: onHideMainWindow
+                        onDismiss: onHideMainWindow,
+                        onPreviewFile: { url in
+                            container.fileViewerManager.openFiles([url])
+                        }
                     )
                 case .launcher:
                     ProjectLauncherView(

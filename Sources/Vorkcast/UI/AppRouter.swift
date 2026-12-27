@@ -22,9 +22,14 @@ final class AppRouter: ObservableObject {
     @Published var previousApp: NSRunningApplication?
     @Published var toastMessage: String?
     @Published var presentationToken: Int = 0
+    @Published var resetToken: Int = 0
 
     func notifyPresented() {
         presentationToken &+= 1
+    }
+
+    func notifyReset() {
+        resetToken &+= 1
     }
 
     func showToast(_ message: String) {

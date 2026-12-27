@@ -30,6 +30,7 @@ cp "$BIN_PATH" "$MACOS_DIR/Vorkcast"
 chmod +x "$MACOS_DIR/Vorkcast"
 cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+cp "$ROOT_DIR/Resources/file-viewer.html" "$RESOURCES_DIR/file-viewer.html"
 
 SIGN_IDENTITY="${VORKCAST_SIGN_IDENTITY:-}"
 if [[ -z "$SIGN_IDENTITY" ]]; then

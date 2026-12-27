@@ -53,7 +53,9 @@ public enum PasteService {
         }
         hidePanel()
 
-        if let previousApp, !previousApp.isTerminated {
+        if let previousApp, !previousApp.isTerminated,
+           NSWorkspace.shared.frontmostApplication?.processIdentifier != previousApp.processIdentifier {
+            NSApp.yieldActivation(to: previousApp)
             previousApp.activate()
         }
 

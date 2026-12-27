@@ -8,6 +8,7 @@ struct NotesView: View {
     var isInFloatingPanel: Bool = true
     let onBack: () -> Void
     let onDismiss: () -> Void
+    var onPreviewFile: ((URL) -> Void)? = nil
 
     @FocusState private var isSearchFocused: Bool
     @State private var query: String = ""
@@ -185,15 +186,29 @@ struct NotesView: View {
     private var editorArea: some View {
         if let note = selectedNote {
             VStack(spacing: 0) {
-                TextField("笔记标题", text: $draftTitle)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 16, weight: .semibold))
-                    .padding(.horizontal, 14)
-                    .padding(.top, 12)
-                    .padding(.bottom, 8)
-                    .onChange(of: draftTitle) { _, _ in
-                        scheduleAutosave(for: note.id)
+                HStack(spacing: 8) {
+                    TextField("笔记标题", text: $draftTitle)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 16, weight: .semibold))
+                        .onChange(of: draftTitle) { _, _ in
+                            scheduleAutosave(for: note.id)
+                        }
+                    if let onPreviewFile {
+                        Button {
+                            flushPendingSave()
+                            onPreviewFile(note.fileURL)
+                        } label: {
+                            Label("预览", systemImage: "eye")
+                                .font(.system(size: 11.5, weight: .medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help("在独立查看器中渲染预览 Markdown")
                     }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
 
                 Divider()
                     .padding(.horizontal, 14)
@@ -296,6 +311,13 @@ struct NotesView: View {
 
     private func actionsMenu(for note: NoteItem) -> some View {
         VStack(alignment: .leading, spacing: 2) {
+            if let onPreviewFile {
+                actionMenuButton("渲染预览 Markdown") {
+                    showActionsPopover = false
+                    flushPendingSave()
+                    onPreviewFile(note.fileURL)
+                }
+            }
             actionMenuButton(note.isPinned ? "取消置顶" : "置顶笔记") {
                 showActionsPopover = false
                 togglePin(note)

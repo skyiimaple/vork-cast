@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vorkcast 文件查看器</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-secondary: #f6f8fa;
+    --bg-elevated: #ffffff;
+    --border: #e5e7eb;
+    --border-subtle: #f0f1f3;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --text-faint: #8c959f;
+    --accent: #0969da;
+    --accent-soft: rgba(9, 105, 218, 0.1);
+    --json-key: #0550ae;
+    --json-str: #0a3069;
+    --json-num: #953800;
+    --json-bool: #8250df;
+    --json-null: #6e7781;
+    --json-brace: #57606a;
+    --code-bg: #f6f8fa;
+    --mark-bg: #fff3a3;
+    --mark-active: #ffb347;
+    --danger-bg: #ffebe9;
+    --danger-border: #ff8182;
+    --danger-text: #cf222e;
+    --ok-text: #1a7f37;
+    --warn-dot: #d97706;
+    --hover-bg: rgba(0, 0, 0, 0.04);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+    --toolbar-h: 42px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181d;
+      --bg-secondary: #1e2128;
+      --bg-elevated: #232730;
+      --border: #2e333d;
+      --border-subtle: #252932;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --text-faint: #6e7681;
+      --accent: #58a6ff;
+      --accent-soft: rgba(88, 166, 255, 0.14);
+      --json-key: #79c0ff;
+      --json-str: #a5d6ff;
+      --json-num: #ffa657;
+      --json-bool: #d2a8ff;
+      --json-null: #8b949e;
+      --json-brace: #8b949e;
+      --code-bg: #1f242d;
+      --mark-bg: rgba(210, 153, 34, 0.35);
+      --mark-active: rgba(255, 166, 87, 0.65);
+      --danger-bg: rgba(248, 81, 73, 0.12);
+      --danger-border: rgba(248, 81, 73, 0.4);
+      --danger-text: #ff7b72;
+      --ok-text: #3fb950;
+      --warn-dot: #f59e0b;
+      --hover-bg: rgba(255, 255, 255, 0.06);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* Toolbar */
+  .toolbar {
+    height: var(--toolbar-h);
+    min-height: var(--toolbar-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    gap: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .toolbar-left, .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .file-badge {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+  }
+
+  .dirty-pill {
+    display: none;
+    font-size: 11px;
+    color: var(--warn-dot);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .dirty-pill.show { display: inline; }
+
+  .file-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .segmented {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px;
+  }
+
+  .segmented button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: background 0.12s, color 0.12s;
+  }
+
+  .segmented button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--hover-bg); }
+  .btn:active { opacity: 0.75; }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 500;
+  }
+  .btn.primary:hover { opacity: 0.9; background: var(--accent); }
+
+  /* Search bar */
+  .search-bar {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+  }
+  .search-bar.open { display: flex; }
+  .search-bar input {
+    flex: 1;
+    max-width: 340px;
+    padding: 4px 9px;
+    font-size: 13px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    font-family: var(--font-sans);
+  }
+  .search-bar input:focus { border-color: var(--accent); }
+  .search-count { font-size: 12px; color: var(--text-muted); min-width: 52px; text-align: center; }
+
+  /* Main layout */
+  .main { flex: 1; display: flex; min-height: 0; position: relative; }
+
+  .toc {
+    width: 220px;
+    min-width: 180px;
+    border-right: 1px solid var(--border);
+    background: var(--bg-secondary);
+    overflow-y: auto;
+    padding: 12px 10px;
+    display: none;
+    font-size: 12.5px;
+  }
+  .toc.open { display: block; }
+  .toc-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding: 0 6px 8px;
+  }
+  .toc-item {
+    display: block;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 4px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .toc-item:hover { background: var(--hover-bg); color: var(--text); }
+  .toc-item.lvl-2 { padding-left: 16px; }
+  .toc-item.lvl-3 { padding-left: 28px; }
+  .toc-item.lvl-4 { padding-left: 40px; }
+
+  .content {
+    flex: 1;
+    overflow: auto;
+    padding: 20px 28px 48px;
+    min-width: 0;
+  }
+  .content.editor-mode {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Editor */
+  .editor-status {
+    display: none;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    border-bottom: 1px solid var(--border);
+  }
+  .editor-status.error {
+    display: block;
+    background: var(--danger-bg);
+    color: var(--danger-text);
+  }
+  .editor-status.ok {
+    display: block;
+    background: var(--bg-secondary);
+    color: var(--ok-text);
+  }
+  .editor-textarea {
+    flex: 1;
+    width: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 16px 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.65;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+  }
+  .editor-textarea.wrap {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Empty state */
+  .welcome {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--text-muted);
+    gap: 10px;
+    padding: 24px;
+    user-select: none;
+  }
+  .welcome-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .welcome h2 { margin: 0; font-size: 17px; color: var(--text); font-weight: 600; }
+  .welcome p { margin: 0; font-size: 13px; max-width: 380px; }
+  .kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-secondary);
+    color: var(--text);
+  }
+
+  /* Error banner */
+  .error-banner {
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    color: var(--danger-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    font-family: var(--font-mono);
+  }
+
+  /* JSON & Plist Tree */
+  .json-tree { font-family: var(--font-mono); font-size: 13px; line-height: 1.65; }
+  .json-node { position: relative; }
+  .json-row { display: flex; align-items: baseline; border-radius: 4px; padding: 1px 4px; cursor: default; }
+  .json-row:hover { background: var(--hover-bg); }
+  .json-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; margin-right: 2px; cursor: pointer;
+    color: var(--text-muted); user-select: none; flex-shrink: 0; font-size: 10px;
+    transition: transform 0.1s;
+  }
+  .json-toggle.collapsed { transform: rotate(-90deg); }
+  .json-spacer { display: inline-block; width: 18px; flex-shrink: 0; }
+  .json-key { color: var(--json-key); cursor: pointer; }
+  .json-key:hover { text-decoration: underline; }
+  .json-colon { color: var(--json-brace); margin-right: 6px; }
+  .json-str { color: var(--json-str); word-break: break-word; white-space: pre-wrap; cursor: pointer; }
+  .json-num { color: var(--json-num); cursor: pointer; }
+  .json-bool { color: var(--json-bool); font-weight: 500; cursor: pointer; }
+  .json-null { color: var(--json-null); font-style: italic; cursor: pointer; }
+  .json-brace { color: var(--json-brace); }
+  .json-summary { color: var(--text-faint); font-size: 12px; margin: 0 5px; cursor: pointer; }
+  .json-children { margin-left: 18px; padding-left: 8px; border-left: 1px solid var(--border-subtle); }
+  .json-children.collapsed { display: none; }
+
+  /* Raw code view with line numbers */
+  .raw-wrap { font-family: var(--font-mono); font-size: 13px; line-height: 1.6; tab-size: 2; }
+  .raw-table { border-collapse: collapse; width: 100%; }
+  .raw-ln {
+    width: 1%; min-width: 38px; padding: 0 12px 0 4px; text-align: right;
+    color: var(--text-faint); user-select: none; vertical-align: top;
+    border-right: 1px solid var(--border-subtle);
+  }
+  .raw-code { padding: 0 0 0 14px; white-space: pre; word-break: normal; }
+  .raw-wrap.wrap-lines .raw-code { white-space: pre-wrap; word-break: break-word; }
+
+  .tok-kw { color: var(--json-bool); font-weight: 500; }
+  .tok-str { color: var(--json-str); }
+  .tok-com { color: var(--text-faint); font-style: italic; }
+  .tok-num { color: var(--json-num); }
+
+  /* ENV table */
+  .env-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .env-table th, .env-table td {
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .env-table th {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+    position: sticky;
+    top: 0;
+  }
+  .env-key { color: var(--json-key); font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .env-key:hover { text-decoration: underline; }
+  .env-val { color: var(--json-str); word-break: break-all; cursor: pointer; }
+  .env-val.masked { color: var(--text-faint); letter-spacing: 1px; }
+  .env-comment-row td {
+    color: var(--text-faint);
+    font-style: italic;
+    background: var(--bg-secondary);
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  /* SVG preview */
+  .svg-stage {
+    min-height: calc(100vh - 110px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 28px;
+    gap: 14px;
+    overflow: auto;
+  }
+  .svg-stage.bg-checker {
+    background-image:
+      linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%);
+    background-size: 18px 18px;
+    background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+  }
+  .svg-stage.bg-light { background: #ffffff; }
+  .svg-stage.bg-dark { background: #14171f; }
+  .svg-canvas-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+  }
+  .svg-canvas-wrap img {
+    max-width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+  }
+  .svg-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+
+  /* Markdown styles */
+  .markdown-body { max-width: 820px; margin: 0 auto; font-size: 15px; line-height: 1.75; color: var(--text); word-wrap: break-word; }
+  .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6 {
+    margin-top: 1.5em; margin-bottom: 0.6em; font-weight: 600; line-height: 1.3;
+  }
+  .markdown-body h1 { font-size: 1.85em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+  .markdown-body h2 { font-size: 1.45em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border-subtle); }
+  .markdown-body h3 { font-size: 1.2em; }
+  .markdown-body h1:first-child, .markdown-body h2:first-child { margin-top: 0; }
+  .markdown-body p { margin: 0 0 1em; }
+  .markdown-body a { color: var(--accent); text-decoration: none; }
+  .markdown-body a:hover { text-decoration: underline; }
+  .markdown-body ul, .markdown-body ol { padding-left: 1.6em; margin: 0 0 1em; }
+  .markdown-body li { margin: 0.25em 0; }
+  .markdown-body li.task-item { list-style: none; margin-left: -1.2em; }
+  .markdown-body li.task-item input { margin-right: 6px; vertical-align: middle; }
+  .markdown-body blockquote {
+    margin: 0 0 1em; padding: 0.2em 1em; color: var(--text-muted);
+    border-left: 3.5px solid var(--border); background: var(--bg-secondary); border-radius: 0 6px 6px 0;
+  }
+  .markdown-body blockquote > :last-child { margin-bottom: 0; }
+  .markdown-body code { font-family: var(--font-mono); font-size: 0.88em; padding: 0.15em 0.4em; border-radius: 5px; background: var(--code-bg); }
+  .markdown-body pre {
+    position: relative; background: var(--code-bg); border: 1px solid var(--border-subtle);
+    border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 0 0 1.1em; line-height: 1.55;
+  }
+  .markdown-body pre code { background: transparent; padding: 0; font-size: 13px; }
+  .code-copy-btn {
+    position: absolute; top: 8px; right: 8px; font-size: 11px; padding: 2px 7px; border-radius: 5px;
+    border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted);
+    cursor: pointer; opacity: 0; transition: opacity 0.15s;
+  }
+  .markdown-body pre:hover .code-copy-btn { opacity: 1; }
+  .code-copy-btn:hover { color: var(--text); }
+  .markdown-body hr { border: none; border-top: 1px solid var(--border); margin: 1.6em 0; }
+  .markdown-body table { border-collapse: collapse; width: 100%; margin: 0 0 1.2em; font-size: 13.5px; overflow-x: auto; display: block; }
+  .markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: 7px 12px; text-align: left; }
+  .markdown-body th { background: var(--bg-secondary); font-weight: 600; }
+  .markdown-body tr:nth-child(even) td { background: rgba(127,127,127,0.03); }
+  .markdown-body img { max-width: 100%; border-radius: 6px; }
+
+  /* CSV table */
+  .csv-table { border-collapse: collapse; font-size: 13px; font-family: var(--font-mono); width: max-content; min-width: 100%; }
+  .csv-table th, .csv-table td {
+    border: 1px solid var(--border); padding: 6px 10px; text-align: left;
+    max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .csv-table th { position: sticky; top: 0; background: var(--bg-secondary); font-weight: 600; }
+
+  /* Search highlight */
+  mark.vork-hit { background: var(--mark-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
+  mark.vork-hit.active { background: var(--mark-active); outline: 1px solid var(--accent); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; background: var(--bg-elevated); color: var(--text);
+    border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-size: 12.5px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.14); opacity: 0; transform: translateY(8px);
+    transition: opacity 0.16s, transform 0.16s; pointer-events: none; z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Drag overlay */
+  .drop-overlay {
+    position: fixed; inset: 0; background: var(--accent-soft); border: 2px dashed var(--accent);
+    display: none; align-items: center; justify-content: center; font-size: 16px; font-weight: 600;
+    color: var(--accent); z-index: 1000; pointer-events: none;
+  }
+  .drop-overlay.show { display: flex; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="toolbar" id="toolbar" style="display:none;">
+    <div class="toolbar-left">
+      <span class="file-badge" id="fileBadge">TXT</span>
+      <span class="dirty-pill" id="dirtyPill">● 未保存</span>
+      <span class="file-meta" id="fileMeta"></span>
+    </div>
+    <div class="toolbar-right" id="toolbarActions"></div>
+  </div>
+
+  <div class="search-bar" id="searchBar">
+    <input type="text" id="searchInput" placeholder="搜索当前文件 (Enter 下一个, Shift+Enter 上一个, Esc 关闭)..." />
+    <span class="search-count" id="searchCount">0/0</span>
+    <button class="btn" id="searchPrev">↑</button>
+    <button class="btn" id="searchNext">↓</button>
+    <button class="btn" id="searchClose">✕</button>
+  </div>
+
+  <div class="main">
+    <aside class="toc" id="toc"></aside>
+    <main class="content" id="content">
+      <div class="welcome">
+        <div class="welcome-icon">{ }</div>
+        <h2>Vorkcast 文件查看器</h2>
+        <p>把 <b>JSON / Markdown / .env / SVG / Plist / CSV</b> 文件拖到这里，或按 <span class="kbd">⌘O</span> 打开。</p>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="drop-overlay" id="dropOverlay">松开以打开文件</div>
+
+<script>
+(() => {
+  const state = {
+    path: '',
+    name: '',
+    ext: '',
+    raw: '',
+    draft: '',
+    size: 0,
+    mode: 'pretty', // 'pretty' | 'raw' | 'edit'
+    isDirty: false,
+    wrapLines: true,
+    tocOpen: false,
+    envRevealAll: false,
+    svgBg: 'checker', // 'checker' | 'light' | 'dark'
+    parsedJson: undefined,
+    jsonError: null,
+    plistTree: undefined,
+    plistFormat: null,
+    canSaveToNotes: false,
+    hits: [],
+    hitIdx: -1
+  };
+
+  const $ = id => document.getElementById(id);
+  const contentEl = $('content');
+  const toolbarEl = $('toolbar');
+  const toolbarActionsEl = $('toolbarActions');
+  const tocEl = $('toc');
+  const searchBarEl = $('searchBar');
+  const searchInputEl = $('searchInput');
+  const searchCountEl = $('searchCount');
+  const dirtyPillEl = $('dirtyPill');
+  const toastEl = $('toast');
+
+  function postNative(msg) {
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vorkcastViewer) {
+      window.webkit.messageHandlers.vorkcastViewer.postMessage(msg);
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  function copyText(text, label = '已复制') {
+    postNative({ action: 'copy', text: String(text) });
+    showToast(label);
+  }
+
+  function setDirty(dirty) {
+    if (state.isDirty !== dirty) {
+      state.isDirty = dirty;
+      dirtyPillEl.classList.toggle('show', dirty);
+      postNative({ action: 'dirty', isDirty: dirty });
+    }
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function isJsonFile() { return ['json', 'jsonc', 'jsonl', 'ndjson', 'geojson', 'webmanifest'].includes(state.ext); }
+  function isIniFile() { return ['ini', 'conf', 'cfg'].includes(state.ext); }
+  function isCodeFile() { return ['sh', 'bash', 'zsh', 'py', 'ts', 'tsx', 'js', 'jsx', 'sql'].includes(state.ext); }
+  function isMdFile() { return ['md', 'markdown', 'mdown', 'mkd', 'mdx'].includes(state.ext); }
+  function isCsvFile() { return ['csv', 'tsv'].includes(state.ext); }
+  function isEnvFile() {
+    const n = state.name.toLowerCase();
+    return state.ext === 'env' || state.ext === 'envrc' || n === '.env' || n.startsWith('.env.');
+  }
+  function isSvgFile() { return state.ext === 'svg'; }
+  function isPlistFile() { return state.ext === 'plist'; }
+  function hasPrettyView() {
+    return isJsonFile() || isMdFile() || isCsvFile() || isEnvFile() || isIniFile() || isSvgFile() || (isPlistFile() && state.plistTree !== undefined);
+  }
+
+  function stripJsonComments(str) {
+    let out = '', inStr = false, esc = false, i = 0;
+    while (i < str.length) {
+      const c = str[i], n = str[i + 1];
+      if (inStr) {
+        out += c;
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === '"') inStr = false;
+        i++;
+      } else {
+        if (c === '"') { inStr = true; out += c; i++; }
+        else if (c === '/' && n === '/') { while (i < str.length && str[i] !== '\n') i++; }
+        else if (c === '/' && n === '*') { i += 2; while (i < str.length && !(str[i] === '*' && str[i + 1] === '/')) i++; i += 2; }
+        else { out += c; i++; }
+      }
+    }
+    return out.replace(/,(\s*[}\]])/g, '$1');
+  }
+
+  function parseJsonContent(text) {
+    state.parsedJson = undefined;
+    state.jsonError = null;
+    if (!isJsonFile()) return;
+    if (state.ext === 'jsonl' || state.ext === 'ndjson') {
+      try {
+        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        state.parsedJson = lines.map(l => JSON.parse(l));
+      } catch (e) {
+        state.jsonError = e.message;
+      }
+    } else {
+      try {
+        state.parsedJson = JSON.parse(state.ext === 'jsonc' ? stripJsonComments(text) : text);
+      } catch (e) {
+        state.jsonError = e.message;
+      }
+    }
+  }
+
+  // Native bridge entrypoints
+  window.vorkLoadBase64 = function(b64) {
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const payload = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+      loadFile(payload);
+    } catch (e) {
+      contentEl.innerHTML = `<div class="error-banner">加载失败: ${escapeHtml(e.message)}</div>`;
+    }
+  };
+
+  window.vorkSaved = function(ok, msg) {
+    if (ok) {
+      state.raw = state.draft;
+      state.size = new Blob([state.raw]).size;
+      parseJsonContent(state.raw);
+      setDirty(false);
+      updateFileMeta();
+      showToast(msg || '已保存');
+    } else {
+      showToast(msg || '保存失败');
+    }
+  };
+
+  window.vorkNoteSaved = function(ok, msg) {
+    showToast(msg || (ok ? '已存入快速笔记' : '保存笔记失败'));
+  };
+
+  window.vorkSaveNow = function() {
+    if (!state.path) return;
+    if (state.mode !== 'edit' && !state.isDirty) {
+      showToast('当前没有未保存的修改');
+      return;
+    }
+    postNative({ action: 'save', content: state.draft });
+  };
+
+  window.vorkToggleSearch = function() {
+    if (!state.raw && !state.draft) return;
+    if (state.mode === 'edit') {
+      showToast('请先切换到预览或源码视图搜索');
+      return;
+    }
+    const isOpen = searchBarEl.classList.toggle('open');
+    if (isOpen) { searchInputEl.focus(); searchInputEl.select(); }
+    else { clearHighlights(); }
+  };
+
+  window.vorkSetMode = function(mode) {
+    if (!state.path) return;
+    if (mode === 'pretty' && !hasPrettyView()) mode = 'raw';
+    state.mode = mode;
+    if (mode === 'edit') {
+      searchBarEl.classList.remove('open');
+      clearHighlights();
+    }
+    render();
+  };
+
+  function loadFile(payload) {
+    const sameFile = state.path && state.path === payload.path;
+    if (sameFile && state.isDirty) {
+      // Don't clobber unsaved user edits on disk watch event
+      return;
+    }
+    state.path = payload.path || '';
+    state.name = payload.name || '';
+    state.ext = (payload.ext || '').toLowerCase();
+    state.raw = payload.content || '';
+    state.draft = state.raw;
+    state.size = payload.size || state.raw.length;
+    state.plistTree = payload.plistTree !== undefined ? payload.plistTree : undefined;
+    state.plistFormat = payload.plistFormat || null;
+    state.canSaveToNotes = !!payload.canSaveToNotes;
+    state.tocOpen = false;
+    setDirty(false);
+
+    parseJsonContent(state.raw);
+
+    if (!sameFile) {
+      state.mode = hasPrettyView() ? 'pretty' : 'raw';
+    }
+
+    toolbarEl.style.display = 'flex';
+    const badge = isEnvFile() ? 'ENV' : (state.ext ? state.ext.toUpperCase() : 'TXT');
+    $('fileBadge').textContent = badge;
+    updateFileMeta();
+    render();
+  }
+
+  function updateFileMeta() {
+    const text = state.isDirty ? state.draft : state.raw;
+    const lineCount = text ? text.split(/\r?\n/).length : 0;
+    const extra = state.plistFormat === 'binary' ? ' · Binary Plist' : '';
+    $('fileMeta').textContent = `${formatBytes(state.size)} · ${lineCount} 行${extra}`;
+  }
+
+  function renderToolbar() {
+    toolbarActionsEl.innerHTML = '';
+
+    // Mode switcher
+    const seg = document.createElement('div');
+    seg.className = 'segmented';
+    let tabs = [];
+    if (hasPrettyView()) {
+      let prettyLabel = '预览';
+      if (isJsonFile() || isPlistFile()) prettyLabel = '树形';
+      else if (isCsvFile() || isEnvFile() || isIniFile()) prettyLabel = '表格';
+      tabs.push(['pretty', prettyLabel]);
+    }
+    tabs.push(['raw', '源码']);
+    tabs.push(['edit', '编辑']);
+
+    seg.innerHTML = tabs.map(([m, label]) =>
+      `<button data-m="${m}" class="${state.mode === m ? 'active' : ''}">${label}</button>`
+    ).join('');
+    seg.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => window.vorkSetMode(btn.dataset.m);
+    });
+    toolbarActionsEl.appendChild(seg);
+
+    // Context actions
+    if (state.mode === 'edit') {
+      if (isJsonFile() && state.ext !== 'jsonl' && state.ext !== 'ndjson') {
+        addBtn('格式化', () => formatJsonInEditor());
+      }
+      addBtn(state.wrapLines ? '不换行' : '自动换行', () => { state.wrapLines = !state.wrapLines; render(); });
+      addBtn('保存 ⌘S', () => window.vorkSaveNow(), true);
+    } else if ((isJsonFile() && !state.jsonError && state.mode === 'pretty') || (isPlistFile() && state.plistTree !== undefined && state.mode === 'pretty')) {
+      addBtn('展开', () => setAllJsonCollapsed(false));
+      addBtn('折叠', () => setAllJsonCollapsed(true));
+      if (isJsonFile()) {
+        addBtn('复制格式化', () => copyText(JSON.stringify(state.parsedJson, null, 2), '已复制格式化 JSON'));
+      }
+    } else if (isMdFile() && state.mode === 'pretty') {
+      addBtn(state.tocOpen ? '隐藏大纲' : '大纲', () => {
+        state.tocOpen = !state.tocOpen;
+        tocEl.classList.toggle('open', state.tocOpen);
+        renderToolbar();
+      });
+    } else if (isEnvFile() && state.mode === 'pretty') {
+      addBtn(state.envRevealAll ? '遮罩敏感项' : '显示全部值', () => {
+        state.envRevealAll = !state.envRevealAll;
+        render();
+      });
+    } else if (isSvgFile() && state.mode === 'pretty') {
+      const nextBg = { checker: 'light', light: 'dark', dark: 'checker' }[state.svgBg];
+      const bgLabel = { checker: '棋盘底', light: '白底', dark: '黑底' }[state.svgBg];
+      addBtn(`背景: ${bgLabel}`, () => { state.svgBg = nextBg; render(); });
+    } else if (state.mode === 'raw') {
+      addBtn(state.wrapLines ? '不换行' : '自动换行', () => { state.wrapLines = !state.wrapLines; render(); });
+      addBtn('复制全文', () => copyText(state.draft, '已复制全文'));
+    }
+
+    if (state.canSaveToNotes && state.mode !== 'edit') {
+      addBtn('存为笔记', () => {
+        const title = state.name.replace(/\.[^.]+$/, '') || state.name;
+        const body = isMdFile() ? state.draft : `\`\`\`${state.ext || ''}\n${state.draft}\n\`\`\``;
+        postNative({ action: 'saveToNotes', title, content: body });
+      });
+    }
+
+    if (state.mode !== 'edit') {
+      addBtn('搜索', () => window.vorkToggleSearch());
+    }
+  }
+
+  function addBtn(text, onClick, isPrimary = false) {
+    const b = document.createElement('button');
+    b.className = 'btn' + (isPrimary ? ' primary' : '');
+    b.textContent = text;
+    b.onclick = onClick;
+    toolbarActionsEl.appendChild(b);
+  }
+
+  function render() {
+    clearHighlights();
+    renderToolbar();
+    tocEl.classList.remove('open');
+    contentEl.classList.toggle('editor-mode', state.mode === 'edit');
+    contentEl.scrollTop = 0;
+
+    const currentText = state.isDirty ? state.draft : state.raw;
+
+    if (state.mode === 'edit') {
+      renderEditor();
+      return;
+    }
+
+    if (isJsonFile()) {
+      parseJsonContent(currentText);
+      if (state.mode === 'pretty' && !state.jsonError) {
+        renderJsonTree(state.parsedJson);
+      } else {
+        const prettyRaw = !state.jsonError && state.ext !== 'jsonl' && state.ext !== 'ndjson'
+          ? JSON.stringify(state.parsedJson, null, 2)
+          : currentText;
+        let html = state.jsonError ? `<div class="error-banner">JSON 解析错误: ${escapeHtml(state.jsonError)}</div>` : '';
+        contentEl.innerHTML = html + buildRawHtml(prettyRaw);
+      }
+    } else if (isPlistFile() && state.mode === 'pretty' && state.plistTree !== undefined) {
+      renderJsonTree(state.plistTree);
+    } else if (isMdFile() && state.mode === 'pretty') {
+      renderMarkdown(currentText);
+    } else if ((isEnvFile() || isIniFile()) && state.mode === 'pretty') {
+      renderEnv(currentText);
+    } else if (isSvgFile() && state.mode === 'pretty') {
+      renderSvg(currentText);
+    } else if (isCsvFile() && state.mode === 'pretty') {
+      renderCsv(currentText, state.ext === 'tsv' ? '\t' : ',');
+    } else {
+      contentEl.innerHTML = buildRawHtml(currentText);
+    }
+
+    if (searchBarEl.classList.contains('open') && searchInputEl.value.trim()) {
+      runSearch(searchInputEl.value.trim());
+    }
+  }
+
+  // ---------- EDITOR ----------
+  function renderEditor() {
+    contentEl.innerHTML = `<div class="editor-status" id="editorStatus"></div><textarea class="editor-textarea ${state.wrapLines ? 'wrap' : ''}" id="editorTextarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>`;
+    const ta = $('editorTextarea');
+    const st = $('editorStatus');
+    ta.value = state.draft;
+
+    const validate = () => {
+      if (!isJsonFile()) { st.className = 'editor-status'; return; }
+      parseJsonContent(ta.value);
+      if (state.jsonError) {
+        st.className = 'editor-status error';
+        st.textContent = `JSON 语法错误: ${state.jsonError}`;
+      } else {
+        st.className = 'editor-status ok';
+        st.textContent = 'JSON 语法有效 ✓';
+      }
+    };
+    validate();
+
+    ta.addEventListener('input', () => {
+      state.draft = ta.value;
+      setDirty(state.draft !== state.raw);
+      updateFileMeta();
+      validate();
+    });
+
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = ta.selectionStart, end = ta.selectionEnd;
+        ta.value = ta.value.substring(0, start) + '  ' + ta.value.substring(end);
+        ta.selectionStart = ta.selectionEnd = start + 2;
+        state.draft = ta.value;
+        setDirty(state.draft !== state.raw);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        window.vorkSaveNow();
+      }
+    });
+    ta.focus();
+  }
+
+  function formatJsonInEditor() {
+    const ta = $('editorTextarea');
+    if (!ta) return;
+    try {
+      const parsed = JSON.parse(ta.value);
+      ta.value = JSON.stringify(parsed, null, 2) + '\n';
+      state.draft = ta.value;
+      setDirty(state.draft !== state.raw);
+      parseJsonContent(state.draft);
+      const st = $('editorStatus');
+      if (st) { st.className = 'editor-status ok'; st.textContent = '已格式化 · JSON 语法有效 ✓'; }
+      showToast('已格式化 JSON');
+    } catch (e) {
+      showToast('JSON 语法有误，无法格式化');
+    }
+  }
+
+  // ---------- ENV TABLE ----------
+  const SECRET_RE = /(KEY|SECRET|TOKEN|PASS|PWD|AUTH|CREDENTIAL|PRIVATE|COOKIE|SESSION|API)/i;
+
+  function renderEnv(text) {
+    const lines = text.split(/\r?\n/);
+    const rows = [];
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith('#') || trimmed.startsWith(';') || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+        rows.push(`<tr class="env-comment-row"><td colspan="2">${escapeHtml(trimmed)}</td></tr>`);
+        continue;
+      }
+      const eq = rawLine.indexOf('=');
+      if (eq === -1) {
+        rows.push(`<tr class="env-comment-row"><td colspan="2">${escapeHtml(rawLine)}</td></tr>`);
+        continue;
+      }
+      let key = rawLine.slice(0, eq).trim().replace(/^export\s+/, '');
+      let val = rawLine.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      const isSecret = SECRET_RE.test(key) && val.length > 0;
+      const masked = isSecret && !state.envRevealAll;
+      const displayVal = masked ? '•'.repeat(Math.min(18, Math.max(6, val.length))) : val;
+      rows.push(`<tr>
+        <td class="env-key" data-copy="${escapeHtml(key)}" title="点击复制变量名">${escapeHtml(key)}</td>
+        <td class="env-val ${masked ? 'masked' : ''}" data-copy="${escapeHtml(val)}" title="点击复制值">${escapeHtml(displayVal) || '<span style="color:var(--text-faint)">(空)</span>'}</td>
+      </tr>`);
+    }
+    contentEl.innerHTML = `<table class="env-table"><thead><tr><th style="width:32%">变量名</th><th>值（点击即可复制）</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    contentEl.querySelectorAll('[data-copy]').forEach(td => {
+      td.onclick = () => copyText(td.getAttribute('data-copy'), '已复制');
+    });
+  }
+
+  // ---------- SVG PREVIEW ----------
+  function renderSvg(text) {
+    let meta = '';
+    const vb = text.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+    const w = text.match(/\bwidth\s*=\s*["']([^"']+)["']/i);
+    const h = text.match(/\bheight\s*=\s*["']([^"']+)["']/i);
+    const parts = [];
+    if (w && h) parts.push(`${w[1]} × ${h[1]}`);
+    if (vb) parts.push(`viewBox: ${vb[1]}`);
+    meta = parts.join(' · ') || 'SVG 矢量图';
+
+    const encoded = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+    contentEl.innerHTML = `
+      <div class="svg-stage bg-${state.svgBg}">
+        <div class="svg-canvas-wrap"><img src="${encoded}" alt="${escapeHtml(state.name)}"></div>
+        <div class="svg-meta">${escapeHtml(meta)}</div>
+      </div>
+    `;
+  }
+
+  // ---------- JSON / PLIST TREE ----------
+  function renderJsonTree(data) {
+    const root = document.createElement('div');
+    root.className = 'json-tree';
+    root.appendChild(buildJsonNode(null, data, '$', 0));
+    contentEl.innerHTML = '';
+    contentEl.appendChild(root);
+  }
+
+  function buildJsonNode(key, val, path, depth) {
+    const node = document.createElement('div');
+    node.className = 'json-node';
+    const isArr = Array.isArray(val);
+    const isObj = val !== null && typeof val === 'object' && !isArr;
+    const isContainer = isArr || isObj;
+
+    const row = document.createElement('div');
+    row.className = 'json-row';
+
+    if (isContainer) {
+      const entries = isArr ? val.map((v, i) => [i, v]) : Object.entries(val);
+      const openChar = isArr ? '[' : '{';
+      const closeChar = isArr ? ']' : '}';
+      const isCollapsed = depth >= 3 && entries.length > 0;
+
+      const toggle = document.createElement('span');
+      toggle.className = 'json-toggle' + (isCollapsed ? ' collapsed' : '');
+      toggle.textContent = entries.length ? '▼' : '';
+      row.appendChild(toggle);
+
+      if (key !== null) row.appendChild(makeKeySpan(key, path));
+
+      const openSpan = document.createElement('span');
+      openSpan.className = 'json-brace';
+      openSpan.textContent = openChar;
+      row.appendChild(openSpan);
+
+      const summary = document.createElement('span');
+      summary.className = 'json-summary';
+      summary.textContent = entries.length === 0 ? '' : (isArr ? `${entries.length} items` : `${entries.length} keys`);
+      summary.style.display = isCollapsed ? 'inline' : 'none';
+      row.appendChild(summary);
+
+      const inlineClose = document.createElement('span');
+      inlineClose.className = 'json-brace';
+      inlineClose.textContent = closeChar;
+      inlineClose.style.display = (isCollapsed || entries.length === 0) ? 'inline' : 'none';
+      row.appendChild(inlineClose);
+
+      node.appendChild(row);
+
+      if (entries.length > 0) {
+        const children = document.createElement('div');
+        children.className = 'json-children' + (isCollapsed ? ' collapsed' : '');
+        for (const [k, v] of entries) {
+          const childPath = isArr ? `${path}[${k}]` : (/^[a-zA-Z_$][\w$]*$/.test(k) ? `${path}.${k}` : `${path}[${JSON.stringify(k)}]`);
+          children.appendChild(buildJsonNode(isArr ? null : k, v, childPath, depth + 1));
+        }
+        node.appendChild(children);
+
+        const closeRow = document.createElement('div');
+        closeRow.className = 'json-row';
+        closeRow.style.display = isCollapsed ? 'none' : 'flex';
+        closeRow.innerHTML = `<span class="json-spacer"></span><span class="json-brace">${closeChar}</span>`;
+        node.appendChild(closeRow);
+
+        const toggleFn = () => {
+          const collapsed = children.classList.toggle('collapsed');
+          toggle.classList.toggle('collapsed', collapsed);
+          summary.style.display = collapsed ? 'inline' : 'none';
+          inlineClose.style.display = collapsed ? 'inline' : 'none';
+          closeRow.style.display = collapsed ? 'none' : 'flex';
+        };
+        toggle.onclick = toggleFn;
+        summary.onclick = toggleFn;
+        node._setCollapsed = (c) => {
+          children.classList.toggle('collapsed', c);
+          toggle.classList.toggle('collapsed', c);
+          summary.style.display = c ? 'inline' : 'none';
+          inlineClose.style.display = c ? 'inline' : 'none';
+          closeRow.style.display = c ? 'none' : 'flex';
+        };
+      }
+    } else {
+      const sp = document.createElement('span');
+      sp.className = 'json-spacer';
+      row.appendChild(sp);
+
+      if (key !== null) row.appendChild(makeKeySpan(key, path));
+
+      const valSpan = document.createElement('span');
+      if (typeof val === 'string') {
+        valSpan.className = 'json-str';
+        valSpan.textContent = JSON.stringify(val);
+        valSpan.title = '点击复制值';
+        valSpan.onclick = () => copyText(val, '已复制字符串值');
+      } else if (typeof val === 'number') {
+        valSpan.className = 'json-num';
+        valSpan.textContent = String(val);
+        valSpan.onclick = () => copyText(String(val), '已复制数值');
+      } else if (typeof val === 'boolean') {
+        valSpan.className = 'json-bool';
+        valSpan.textContent = String(val);
+        valSpan.onclick = () => copyText(String(val), '已复制布尔值');
+      } else {
+        valSpan.className = 'json-null';
+        valSpan.textContent = 'null';
+        valSpan.onclick = () => copyText('null', '已复制 null');
+      }
+      row.appendChild(valSpan);
+      node.appendChild(row);
+    }
+    return node;
+  }
+
+  function makeKeySpan(key, path) {
+    const frag = document.createDocumentFragment();
+    const k = document.createElement('span');
+    k.className = 'json-key';
+    k.textContent = JSON.stringify(key);
+    k.title = `路径: ${path}（点击复制路径）`;
+    k.onclick = (e) => { e.stopPropagation(); copyText(path, `已复制路径: ${path}`); };
+    const c = document.createElement('span');
+    c.className = 'json-colon';
+    c.textContent = ':';
+    frag.appendChild(k);
+    frag.appendChild(c);
+    return frag;
+  }
+
+  function setAllJsonCollapsed(collapsed) {
+    const nodes = contentEl.querySelectorAll('.json-node');
+    nodes.forEach((n, idx) => {
+      if (idx === 0) return;
+      if (n._setCollapsed) n._setCollapsed(collapsed);
+    });
+  }
+
+  // ---------- RAW TEXT ----------
+  function highlightCodeLine(line, ext) {
+    const kwSets = {
+      py: /^(def|class|return|import|from|as|if|elif|else|for|while|in|not|and|or|try|except|finally|with|async|await|lambda|yield|pass|break|continue|True|False|None)$/,
+      ts: /^(const|let|var|function|return|import|export|from|default|type|interface|class|extends|implements|if|else|for|while|switch|case|break|continue|async|await|new|try|catch|finally|throw|true|false|null|undefined|as|typeof|keyof)$/,
+      js: /^(const|let|var|function|return|import|export|from|default|class|extends|if|else|for|while|switch|case|break|continue|async|await|new|try|catch|finally|throw|true|false|null|undefined|typeof)$/,
+      sh: /^(if|then|else|elif|fi|for|do|done|while|case|esac|in|function|return|export|local|echo|exit|set|cd|rm|cp|mv|mkdir|grep|awk|sed|cat|true|false)$/,
+      sql: /^(SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|DROP|INDEX|JOIN|LEFT|RIGHT|INNER|OUTER|ON|GROUP|BY|ORDER|ASC|DESC|LIMIT|OFFSET|HAVING|AS|AND|OR|NOT|NULL|IS|IN|EXISTS|DISTINCT|UNION|ALL|CASE|WHEN|THEN|ELSE|END|COUNT|SUM|AVG|MIN|MAX)$/i
+    };
+    const lang = (ext === 'tsx' ? 'ts' : (ext === 'jsx' ? 'js' : (ext === 'bash' || ext === 'zsh' ? 'sh' : ext)));
+    const kwRe = kwSets[lang];
+    if (!kwRe) return escapeHtml(line);
+    const commentPrefix = (lang === 'sql') ? '--' : ((lang === 'ts' || lang === 'js') ? '//' : '#');
+    let out = '', i = 0;
+    while (i < line.length) {
+      if (line.startsWith(commentPrefix, i)) {
+        out += `<span class="tok-com">${escapeHtml(line.slice(i))}</span>`;
+        break;
+      }
+      const ch = line[i];
+      if (ch === '"' || ch === "'" || ch === '`') {
+        let j = i + 1;
+        while (j < line.length) {
+          if (line[j] === '\\') { j += 2; continue; }
+          if (line[j] === ch) { j++; break; }
+          j++;
+        }
+        out += `<span class="tok-str">${escapeHtml(line.slice(i, j))}</span>`;
+        i = j;
+      } else if (/[0-9]/.test(ch) && (i === 0 || !/[\w$]/.test(line[i - 1]))) {
+        let j = i + 1;
+        while (j < line.length && /[0-9._xXa-fA-F]/.test(line[j])) j++;
+        out += `<span class="tok-num">${escapeHtml(line.slice(i, j))}</span>`;
+        i = j;
+      } else if (/[a-zA-Z_$]/.test(ch)) {
+        let j = i + 1;
+        while (j < line.length && /[\w$]/.test(line[j])) j++;
+        const word = line.slice(i, j);
+        out += kwRe.test(word) ? `<span class="tok-kw">${escapeHtml(word)}</span>` : escapeHtml(word);
+        i = j;
+      } else {
+        out += escapeHtml(ch);
+        i++;
+      }
+    }
+    return out;
+  }
+
+  function buildRawHtml(text) {
+    const lines = text.split(/\r?\n/);
+    const useHL = isCodeFile();
+    const rows = lines.map((line, i) =>
+      `<tr><td class="raw-ln">${i + 1}</td><td class="raw-code">${(useHL ? highlightCodeLine(line, state.ext) : escapeHtml(line)) || ' '}</td></tr>`
+    ).join('');
+    return `<div class="raw-wrap ${state.wrapLines ? 'wrap-lines' : ''}"><table class="raw-table">${rows}</table></div>`;
+  }
+
+  // ---------- CSV ----------
+  function parseCsv(text, sep) {
+    const rows = [];
+    let row = [], cell = '', inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i], next = text[i + 1];
+      if (inQuotes) {
+        if (ch === '"' && next === '"') { cell += '"'; i++; }
+        else if (ch === '"') { inQuotes = false; }
+        else { cell += ch; }
+      } else {
+        if (ch === '"') { inQuotes = true; }
+        else if (ch === sep) { row.push(cell); cell = ''; }
+        else if (ch === '\r' && next === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; }
+        else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+        else { cell += ch; }
+      }
+    }
+    if (cell.length > 0 || row.length > 0) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  function renderCsv(text, sep) {
+    const rows = parseCsv(text, sep);
+    if (!rows.length) { contentEl.innerHTML = ''; return; }
+    const header = rows[0].map(c => `<th>${escapeHtml(c)}</th>`).join('');
+    const body = rows.slice(1).map(r =>
+      `<tr>${rows[0].map((_, idx) => `<td title="${escapeHtml(r[idx] || '')}">${escapeHtml(r[idx] || '')}</td>`).join('')}</tr>`
+    ).join('');
+    contentEl.innerHTML = `<table class="csv-table"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  // ---------- MARKDOWN ----------
+  function renderMarkdown(md) {
+    const headings = [];
+    const html = parseMarkdown(md, headings);
+    contentEl.innerHTML = `<article class="markdown-body">${html}</article>`;
+
+    contentEl.querySelectorAll('pre').forEach(pre => {
+      const code = pre.querySelector('code');
+      if (!code) return;
+      const btn = document.createElement('button');
+      btn.className = 'code-copy-btn';
+      btn.textContent = '复制';
+      btn.onclick = () => copyText(code.textContent, '已复制代码块');
+      pre.appendChild(btn);
+    });
+
+    if (headings.length > 0) {
+      tocEl.innerHTML = `<div class="toc-title">目录</div>` + headings.map(h =>
+        `<a class="toc-item lvl-${Math.min(h.level, 4)}" data-target="${h.id}">${escapeHtml(h.text)}</a>`
+      ).join('');
+      tocEl.querySelectorAll('.toc-item').forEach(a => {
+        a.onclick = () => {
+          const el = document.getElementById(a.dataset.target);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      });
+      if (state.tocOpen) tocEl.classList.add('open');
+    } else {
+      tocEl.innerHTML = `<div class="toc-title">目录</div><div style="padding:4px 6px;color:var(--text-faint);">无标题</div>`;
+    }
+  }
+
+  function parseInline(str) {
+    const codeSlots = [];
+    str = str.replace(/`([^`]+)`/g, (_, c) => {
+      codeSlots.push(`<code>${escapeHtml(c)}</code>`);
+      return `\u0000CODE${codeSlots.length - 1}\u0000`;
+    });
+    str = escapeHtml(str);
+    str = str.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, alt, src, title) =>
+      `<img src="${src}" alt="${alt}"${title ? ` title="${title}"` : ''}>`
+    );
+    str = str.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, text, href, title) =>
+      `<a href="${href}"${title ? ` title="${title}"` : ''}>${text}</a>`
+    );
+    str = str.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+    str = str.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    str = str.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    str = str.replace(/(^|[^\w])\*([^*\n]+)\*(?=[^\w]|$)/g, '$1<em>$2</em>');
+    str = str.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    str = str.replace(/(^|[\s(>])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2">$2</a>');
+    str = str.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSlots[Number(idx)]);
+    return str;
+  }
+
+  function parseMarkdown(md, headings) {
+    const lines = md.replace(/\r\n/g, '\n').split('\n');
+    let out = [], i = 0;
+
+    if (lines[0] === '---') {
+      let end = -1;
+      for (let j = 1; j < lines.length; j++) {
+        if (lines[j] === '---' || lines[j] === '...') { end = j; break; }
+      }
+      if (end > 0) {
+        out.push(`<pre><code>${escapeHtml(lines.slice(1, end).join('\n'))}</code></pre>`);
+        i = end + 1;
+      }
+    }
+
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^\s*$/.test(line)) { i++; continue; }
+
+      const fence = line.match(/^(\s*)(`{3,}|~{3,})(.*)$/);
+      if (fence) {
+        const marker = fence[2], lang = fence[3].trim(), codeLines = [];
+        i++;
+        while (i < lines.length && !new RegExp(`^\\s*${marker[0]}{${marker.length},}\\s*$`).test(lines[i])) {
+          codeLines.push(lines[i]); i++;
+        }
+        i++;
+        out.push(`<pre><code class="lang-${escapeHtml(lang)}">${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        continue;
+      }
+
+      const hm = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+      if (hm) {
+        const lvl = hm[1].length, rawText = hm[2], id = `h-${headings.length}`;
+        headings.push({ level: lvl, text: rawText.replace(/[*_`~]/g, ''), id });
+        out.push(`<h${lvl} id="${id}">${parseInline(rawText)}</h${lvl}>`);
+        i++; continue;
+      }
+
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+
+      if (/^\s*>\s?/.test(line)) {
+        const bqLines = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) { bqLines.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        out.push(`<blockquote>${parseMarkdown(bqLines.join('\n'), headings)}</blockquote>`);
+        continue;
+      }
+
+      if (i + 1 < lines.length && line.includes('|') && /^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(lines[i + 1])) {
+        const splitRow = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        const headers = splitRow(line);
+        const aligns = splitRow(lines[i + 1]).map(c => c.startsWith(':') && c.endsWith(':') ? 'center' : (c.endsWith(':') ? 'right' : 'left'));
+        i += 2;
+        const bodyRows = [];
+        while (i < lines.length && lines[i].includes('|') && !/^\s*$/.test(lines[i])) { bodyRows.push(splitRow(lines[i])); i++; }
+        const thead = `<thead><tr>${headers.map((h, idx) => `<th style="text-align:${aligns[idx] || 'left'}">${parseInline(h)}</th>`).join('')}</tr></thead>`;
+        const tbody = `<tbody>${bodyRows.map(r => `<tr>${headers.map((_, idx) => `<td style="text-align:${aligns[idx] || 'left'}">${parseInline(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        out.push(`<table>${thead}${tbody}</table>`);
+        continue;
+      }
+
+      if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+        const isOrdered = /^\s*\d+\.\s+/.test(line);
+        const tag = isOrdered ? 'ol' : 'ul', items = [];
+        while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+          const itemText = lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, '');
+          const task = itemText.match(/^\[([ xX])\]\s+(.*)$/);
+          if (task) {
+            const checked = task[1].toLowerCase() === 'x' ? 'checked' : '';
+            items.push(`<li class="task-item"><input type="checkbox" disabled ${checked}>${parseInline(task[2])}</li>`);
+          } else {
+            items.push(`<li>${parseInline(itemText)}</li>`);
+          }
+          i++;
+        }
+        out.push(`<${tag}>${items.join('')}</${tag}>`);
+        continue;
+      }
+
+      const pLines = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i]) &&
+             !/^(#{1,6})\s+/.test(lines[i]) && !/^\s*(`{3,}|~{3,})/.test(lines[i]) &&
+             !/^\s*>\s?/.test(lines[i]) && !/^\s*([-*+]|\d+\.)\s+/.test(lines[i]) &&
+             !/^\s*([-*_])(\s*\1){2,}\s*$/.test(lines[i])) {
+        pLines.push(lines[i]); i++;
+      }
+      out.push(`<p>${parseInline(pLines.join('<br>'))}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  // ---------- SEARCH ----------
+  function clearHighlights() {
+    contentEl.querySelectorAll('mark.vork-hit').forEach(m => {
+      const parent = m.parentNode;
+      if (parent) { parent.replaceChild(document.createTextNode(m.textContent), m); parent.normalize(); }
+    });
+    state.hits = [];
+    state.hitIdx = -1;
+    searchCountEl.textContent = '0/0';
+  }
+
+  function runSearch(query) {
+    clearHighlights();
+    if (!query) return;
+    if ((isJsonFile() && !state.jsonError && state.mode === 'pretty') || (isPlistFile() && state.mode === 'pretty')) {
+      setAllJsonCollapsed(false);
+    }
+    const qLower = query.toLowerCase();
+    const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeValue && n.nodeValue.toLowerCase().includes(qLower)) textNodes.push(n);
+    }
+    for (const node of textNodes) {
+      const val = node.nodeValue, lower = val.toLowerCase();
+      let last = 0, idx = lower.indexOf(qLower);
+      if (idx === -1) continue;
+      const frag = document.createDocumentFragment();
+      while (idx !== -1) {
+        if (idx > last) frag.appendChild(document.createTextNode(val.slice(last, idx)));
+        const mark = document.createElement('mark');
+        mark.className = 'vork-hit';
+        mark.textContent = val.slice(idx, idx + query.length);
+        frag.appendChild(mark);
+        state.hits.push(mark);
+        last = idx + query.length;
+        idx = lower.indexOf(qLower, last);
+      }
+      if (last < val.length) frag.appendChild(document.createTextNode(val.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    }
+    if (state.hits.length > 0) jumpHit(0);
+    else searchCountEl.textContent = '0/0';
+  }
+
+  function jumpHit(idx) {
+    if (!state.hits.length) return;
+    if (state.hitIdx >= 0 && state.hits[state.hitIdx]) state.hits[state.hitIdx].classList.remove('active');
+    state.hitIdx = (idx + state.hits.length) % state.hits.length;
+    const target = state.hits[state.hitIdx];
+    target.classList.add('active');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    searchCountEl.textContent = `${state.hitIdx + 1}/${state.hits.length}`;
+  }
+
+  let searchDebounce = null;
+  searchInputEl.addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => runSearch(searchInputEl.value.trim()), 120);
+  });
+  searchInputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); jumpHit(state.hitIdx + (e.shiftKey ? -1 : 1)); }
+    else if (e.key === 'Escape') { searchBarEl.classList.remove('open'); clearHighlights(); }
+  });
+  $('searchPrev').onclick = () => jumpHit(state.hitIdx - 1);
+  $('searchNext').onclick = () => jumpHit(state.hitIdx + 1);
+  $('searchClose').onclick = () => { searchBarEl.classList.remove('open'); clearHighlights(); };
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      window.vorkToggleSearch();
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      window.vorkSaveNow();
+    }
+  });
+})();
+</script>
+</body>
+</html>

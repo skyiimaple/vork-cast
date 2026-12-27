@@ -47,7 +47,10 @@ struct CommandPaletteView: View {
                         router: router,
                         notesStore: container.notesStore,
                         onBack: { router.route = .root },
-                        onDismiss: onDismiss
+                        onDismiss: onDismiss,
+                        onPreviewFile: { url in
+                            container.fileViewerManager.openFiles([url])
+                        }
                     )
                 case .launcher:
                     ProjectLauncherView(
@@ -373,6 +376,9 @@ private struct RootLauncherView: View {
                 .onAppear {
                     scrollInstantly(proxy, to: topAnchorID, anchor: .top)
                 }
+                .onChange(of: router.resetToken) { _, _ in
+                    scrollInstantly(proxy, to: topAnchorID, anchor: .top)
+                }
                 .onChange(of: router.presentationToken) { _, _ in
                     scrollInstantly(proxy, to: topAnchorID, anchor: .top)
                 }
@@ -449,6 +455,11 @@ private struct RootLauncherView: View {
         }
         .onDisappear {
             removeKeyMonitor()
+        }
+        .onChange(of: router.resetToken) { _, _ in
+            suppressScrollAnimation = true
+            selectedCommandID = orderedCommands.first?.id
+            DispatchQueue.main.async { suppressScrollAnimation = false }
         }
         .onChange(of: router.presentationToken) { _, _ in
             refreshCounts()

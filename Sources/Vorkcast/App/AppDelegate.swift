@@ -16,6 +16,7 @@ final class AppContainer: ObservableObject {
     let mainRouter: AppRouter
     let floatingRouter: AppRouter
     let hotkeyManager: GlobalHotkeyManager
+    let fileViewerManager: FileViewerManager
     lazy var mainWindowController = MainWindowController(router: mainRouter, container: self)
     lazy var panelController = FloatingPanelController(router: floatingRouter, container: self)
     var onStatusMenuNeedsUpdate: (() -> Void)?
@@ -48,6 +49,7 @@ final class AppContainer: ObservableObject {
         self.mainRouter = AppRouter()
         self.floatingRouter = AppRouter()
         self.hotkeyManager = GlobalHotkeyManager()
+        self.fileViewerManager = FileViewerManager(appearance: settings.appearance, notesStore: self.notesStore)
 
         settings.onHotkeyChanged = { [weak self] newHotkey in
             self?.registerMainHotkey(newHotkey)
@@ -65,6 +67,7 @@ final class AppContainer: ObservableObject {
         settings.onAppearanceChanged = { [weak self] newAppearance in
             self?.mainWindowController.applyAppearance(newAppearance)
             self?.panelController.applyAppearance(newAppearance)
+            self?.fileViewerManager.applyAppearance(newAppearance)
         }
         settings.onLightweightModeChanged = { [weak self] enabled in
             self?.applyLightweightMode(enabled)
@@ -159,6 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var container: AppContainer!
     private var statusItem: NSStatusItem?
     private var allowTermination = false
+    private var pendingOpenURLs: [URL] = []
+    private var didOpenFilesOnLaunch = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let icon = Bundle.main.image(forResource: "AppIcon") {
@@ -179,11 +184,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         container.start()
         setupStatusItem()
-        if !container.settings.lightweightMode {
+
+        // Support opening files passed via CLI arguments (e.g. `open -a Vorkcast foo.json`)
+        let cliURLs = CommandLine.arguments.dropFirst()
+            .filter { !$0.hasPrefix("-") }
+            .map { URL(fileURLWithPath: $0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        if !cliURLs.isEmpty {
+            pendingOpenURLs.append(contentsOf: cliURLs)
+            didOpenFilesOnLaunch = true
+        }
+
+        if !pendingOpenURLs.isEmpty {
+            let urlsToOpen = pendingOpenURLs
+            pendingOpenURLs.removeAll()
+            DispatchQueue.main.async { [weak self] in
+                self?.container.fileViewerManager.openFiles(urlsToOpen)
+            }
+        } else if !container.settings.lightweightMode && !didOpenFilesOnLaunch {
             DispatchQueue.main.async { [weak self] in
                 self?.container.mainWindowController.show()
             }
         }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let fileURLs = urls.filter { $0.isFileURL }
+        guard !fileURLs.isEmpty else { return }
+        didOpenFilesOnLaunch = true
+        if let container {
+            container.fileViewerManager.openFiles(fileURLs)
+        } else {
+            pendingOpenURLs.append(contentsOf: fileURLs)
+        }
+    }
+
+    func application(_ sender: NSApplication, openFile filename: String) -> Bool {
+        let url = URL(fileURLWithPath: filename)
+        didOpenFilesOnLaunch = true
+        if let container {
+            container.fileViewerManager.openFiles([url])
+        } else {
+            pendingOpenURLs.append(url)
+        }
+        return true
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -208,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
         addMenuItem(to: menu, title: "打开主窗口", action: #selector(openMainWindow))
+        addMenuItem(to: menu, title: "打开文件预览 (JSON / Markdown)…", action: #selector(openFileViewerPanel))
         addMenuItem(to: menu, title: "设置…", action: #selector(openSettings))
         return menu
     }
@@ -241,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         if container.settings.lightweightMode {
             addMenuItem(to: menu, title: "打开快捷浮窗 (\(hotkeyHint))", action: #selector(openFloatingRoot))
+            addMenuItem(to: menu, title: "打开文件预览 (JSON / Markdown)…", action: #selector(openFileViewerPanel))
             menu.addItem(.separator())
             addMenuItem(to: menu, title: "粘贴板历史", action: #selector(openFloatingClipboard))
             addMenuItem(to: menu, title: "快速启动器", action: #selector(openFloatingLauncher))
@@ -251,6 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             addMenuItem(to: menu, title: "应用卸载与残留检查", action: #selector(openFloatingUninstaller))
         } else {
             addMenuItem(to: menu, title: "打开主窗口 (\(hotkeyHint))", action: #selector(openMainWindow))
+            addMenuItem(to: menu, title: "打开文件预览 (JSON / Markdown)…", action: #selector(openFileViewerPanel))
             menu.addItem(.separator())
             addMenuItem(to: menu, title: "快捷浮窗：粘贴板历史", action: #selector(openFloatingClipboard))
             addMenuItem(to: menu, title: "快捷浮窗：快速启动器", action: #selector(openFloatingLauncher))
@@ -308,6 +355,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openMainAgents() { container.mainWindowController.show(section: .agents) }
     @objc private func openMainCleaner() { container.mainWindowController.show(section: .cleaner) }
     @objc private func openMainUninstaller() { container.mainWindowController.show(section: .uninstaller) }
+
+    @objc private func openFileViewerPanel() { container.fileViewerManager.presentOpenPanel() }
+    @objc private func saveFileViewer() { container.fileViewerManager.activeController?.saveCurrentFile() }
+    @objc private func fileViewerEditMode() { container.fileViewerManager.activeController?.setViewMode("edit") }
+    @objc private func reloadFileViewer() { container.fileViewerManager.activeController?.reloadCurrentFile() }
+    @objc private func revealFileViewerInFinder() { container.fileViewerManager.activeController?.revealInFinder() }
+    @objc private func findInFileViewer() { container.fileViewerManager.activeController?.toggleSearch() }
+    @objc private func fileViewerPrettyMode() { container.fileViewerManager.activeController?.setViewMode("pretty") }
+    @objc private func fileViewerRawMode() { container.fileViewerManager.activeController?.setViewMode("raw") }
+    @objc private func fileViewerZoomIn() { container.fileViewerManager.activeController?.adjustZoom(delta: 0.1) }
+    @objc private func fileViewerZoomOut() { container.fileViewerManager.activeController?.adjustZoom(delta: -0.1) }
+    @objc private func fileViewerResetZoom() { container.fileViewerManager.activeController?.resetZoom() }
 
     @objc private func toggleLightweightMode() {
         container.settings.lightweightMode.toggle()
@@ -373,7 +432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // MARK: - Main Menu (ensures ⌘C/V/X/A/Z/,/Q work inside TextFields & NSTextView)
+    // MARK: - Main Menu (ensures ⌘C/V/X/A/Z/,/Q/O/F/R work inside TextFields, NSTextView & FileViewer)
 
     private func setupMainMenu() {
         let mainMenu = NSMenu()
@@ -400,6 +459,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         forceQuitMenuItem.target = self
         appMenu.addItem(forceQuitMenuItem)
 
+        let fileMenuItem = NSMenuItem()
+        mainMenu.addItem(fileMenuItem)
+        let fileMenu = NSMenu(title: "文件")
+        fileMenuItem.submenu = fileMenu
+        let openFileItem = NSMenuItem(title: "打开文件预览…", action: #selector(openFileViewerPanel), keyEquivalent: "o")
+        openFileItem.target = self
+        fileMenu.addItem(openFileItem)
+        let saveFileItem = NSMenuItem(title: "保存文件", action: #selector(saveFileViewer), keyEquivalent: "s")
+        saveFileItem.target = self
+        fileMenu.addItem(saveFileItem)
+        let reloadFileItem = NSMenuItem(title: "重新加载文件", action: #selector(reloadFileViewer), keyEquivalent: "r")
+        reloadFileItem.target = self
+        fileMenu.addItem(reloadFileItem)
+        let revealFileItem = NSMenuItem(title: "在访达中显示", action: #selector(revealFileViewerInFinder), keyEquivalent: "r")
+        revealFileItem.keyEquivalentModifierMask = [.command, .shift]
+        revealFileItem.target = self
+        fileMenu.addItem(revealFileItem)
+        fileMenu.addItem(.separator())
+        fileMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+
         let editMenuItem = NSMenuItem()
         mainMenu.addItem(editMenuItem)
         let editMenu = NSMenu(title: "编辑")
@@ -411,6 +490,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(NSMenuItem(title: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
         editMenu.addItem(NSMenuItem(title: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
         editMenu.addItem(NSMenuItem(title: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenu.addItem(.separator())
+        let findItem = NSMenuItem(title: "查找…", action: #selector(findInFileViewer), keyEquivalent: "f")
+        findItem.target = self
+        editMenu.addItem(findItem)
+
+        let viewMenuItem = NSMenuItem()
+        mainMenu.addItem(viewMenuItem)
+        let viewMenu = NSMenu(title: "视图")
+        viewMenuItem.submenu = viewMenu
+        let prettyItem = NSMenuItem(title: "树形 / 预览视图", action: #selector(fileViewerPrettyMode), keyEquivalent: "1")
+        prettyItem.target = self
+        viewMenu.addItem(prettyItem)
+        let rawItem = NSMenuItem(title: "源码视图", action: #selector(fileViewerRawMode), keyEquivalent: "2")
+        rawItem.target = self
+        viewMenu.addItem(rawItem)
+        let editItem = NSMenuItem(title: "编辑模式", action: #selector(fileViewerEditMode), keyEquivalent: "3")
+        editItem.target = self
+        viewMenu.addItem(editItem)
+        viewMenu.addItem(.separator())
+        let zoomInItem = NSMenuItem(title: "放大", action: #selector(fileViewerZoomIn), keyEquivalent: "+")
+        zoomInItem.target = self
+        viewMenu.addItem(zoomInItem)
+        let zoomOutItem = NSMenuItem(title: "缩小", action: #selector(fileViewerZoomOut), keyEquivalent: "-")
+        zoomOutItem.target = self
+        viewMenu.addItem(zoomOutItem)
+        let resetZoomItem = NSMenuItem(title: "实际大小", action: #selector(fileViewerResetZoom), keyEquivalent: "0")
+        resetZoomItem.target = self
+        viewMenu.addItem(resetZoomItem)
 
         let windowMenuItem = NSMenuItem()
         mainMenu.addItem(windowMenuItem)

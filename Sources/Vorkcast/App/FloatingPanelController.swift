@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import VorkcastCore
 
@@ -11,6 +12,34 @@ final class FloatingPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) {
         onEscapeKey?()
     }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.command), !flags.contains(.control), !flags.contains(.option),
+           let key = event.charactersIgnoringModifiers?.lowercased() {
+            if flags.contains(.shift) {
+                if key == "z" {
+                    return NSApp.sendAction(Selector(("redo:")), to: nil, from: self)
+                }
+            } else {
+                switch key {
+                case "a":
+                    return NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: self)
+                case "c":
+                    return NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: self)
+                case "v":
+                    return NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
+                case "x":
+                    return NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: self)
+                case "z":
+                    return NSApp.sendAction(Selector(("undo:")), to: nil, from: self)
+                default:
+                    break
+                }
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }
 
 /// Manages the reusable non-activating floating NSPanel and purges transient caches on hide.
@@ -19,11 +48,30 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     private var panel: FloatingPanel?
     private let router: AppRouter
     private let container: AppContainer
+    private var routeCancellable: AnyCancellable?
 
     init(router: AppRouter, container: AppContainer) {
         self.router = router
         self.container = container
         super.init()
+
+        self.routeCancellable = router.$route
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] newRoute in
+                guard let self, let panel = self.panel, panel.isVisible else { return }
+                guard Self.isSearchableRoute(newRoute) else { return }
+                self.scheduleSearchFieldFocus(for: panel)
+            }
+    }
+
+    private static func isSearchableRoute(_ route: PaletteRoute) -> Bool {
+        switch route {
+        case .root, .clipboard, .notes, .launcher, .shortcuts, .cleaner, .uninstaller:
+            return true
+        case .agents, .settings:
+            return false
+        }
     }
 
     var isVisible: Bool {
@@ -37,7 +85,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 router.notifyPresented()
                 return
             }
-            hide()
+            hide(restorePreviousApp: true)
         } else {
             show(route: initialRoute ?? .root)
         }
@@ -54,16 +102,30 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         let panel = ensurePanel()
         applyAppearance(container.settings.appearance)
         positionOnActiveScreen(panel)
-        router.notifyPresented()
 
+        if NSApp.isHidden {
+            NSApp.unhide(nil)
+        }
         panel.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
         panel.makeKey()
+        router.notifyPresented()
+        if Self.isSearchableRoute(route) {
+            scheduleSearchFieldFocus(for: panel)
+        }
     }
 
-    func hide() {
+    func hide(restorePreviousApp: Bool = false) {
         guard let panel else { return }
+        let targetApp = restorePreviousApp ? router.previousApp : nil
+        panel.makeFirstResponder(nil)
         panel.orderOut(nil)
         onPanelDidHide()
+        guard restorePreviousApp else { return }
+        if let targetApp, !targetApp.isTerminated {
+            NSApp.yieldActivation(to: targetApp)
+            targetApp.activate()
+        }
     }
 
     func applyAppearance(_ appearance: AppAppearance) {
@@ -98,6 +160,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
+        newPanel.becomesKeyOnlyIfNeeded = false
         newPanel.titleVisibility = .hidden
         newPanel.titlebarAppearsTransparent = true
         newPanel.isMovableByWindowBackground = true
@@ -126,7 +189,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         let rootView = CommandPaletteView(
             router: router,
             container: container,
-            onDismiss: { [weak self] in self?.hide() },
+            onDismiss: { [weak self] in self?.hide(restorePreviousApp: true) },
             onOpenMainWindow: { [weak self] in
                 self?.hide()
                 self?.container.mainWindowController.show()
@@ -162,7 +225,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         if router.route != .root {
             router.route = .root
         } else {
-            hide()
+            hide(restorePreviousApp: true)
         }
     }
 
@@ -187,10 +250,48 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         panel.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
     }
 
+    private func scheduleSearchFieldFocus(for panel: FloatingPanel) {
+        focusSearchField(in: panel)
+        DispatchQueue.main.async { [weak self, weak panel] in
+            guard let self, let panel, panel.isVisible, Self.isSearchableRoute(self.router.route) else { return }
+            self.focusSearchField(in: panel)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self, weak panel] in
+            guard let self, let panel, panel.isVisible, Self.isSearchableRoute(self.router.route) else { return }
+            if !(panel.firstResponder is NSTextView) {
+                self.focusSearchField(in: panel)
+            }
+        }
+    }
+
+    private func focusSearchField(in panel: FloatingPanel) {
+        guard let contentView = panel.contentView,
+              let textField = Self.findFirstEditableTextField(in: contentView) else {
+            return
+        }
+        if !panel.isKeyWindow {
+            panel.makeKey()
+        }
+        panel.makeFirstResponder(textField)
+    }
+
+    private static func findFirstEditableTextField(in view: NSView) -> NSTextField? {
+        guard !view.isHidden, view.alphaValue > 0 else { return nil }
+        if let tf = view as? NSTextField, tf.isEditable, tf.isEnabled {
+            return tf
+        }
+        for subview in view.subviews {
+            if let found = findFirstEditableTextField(in: subview) {
+                return found
+            }
+        }
+        return nil
+    }
+
     private func onPanelDidHide() {
         container.clipboardStore.thumbnailCache.purge()
         router.resetTransientState()
-        router.notifyPresented()
+        router.notifyReset()
     }
 }
 

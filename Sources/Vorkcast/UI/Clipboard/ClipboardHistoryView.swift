@@ -79,11 +79,20 @@ struct ClipboardHistoryView: View {
             suppressScrollAnimation = true
             reloadItems(selectFirst: true)
             DispatchQueue.main.async { suppressScrollAnimation = false }
-            isSearchFocused = true
+            focusSearchField()
             installKeyMonitor()
         }
         .onDisappear {
             removeKeyMonitor()
+        }
+        .onChange(of: router.resetToken) { _, _ in
+            guard isInFloatingPanel else { return }
+            suppressScrollAnimation = true
+            query = ""
+            filter = .all
+            showActionsPopover = false
+            reloadItems(selectFirst: true)
+            DispatchQueue.main.async { suppressScrollAnimation = false }
         }
         .onChange(of: router.presentationToken) { _, _ in
             hasAccessibility = PermissionChecker.checkAccessibility(prompt: false)
@@ -93,7 +102,7 @@ struct ClipboardHistoryView: View {
                 filter = .all
                 showActionsPopover = false
                 reloadItems(selectFirst: true)
-                isSearchFocused = true
+                focusSearchField()
             } else if query.isEmpty && filter == .all {
                 reloadItems(selectFirst: true)
             }
@@ -218,6 +227,11 @@ struct ClipboardHistoryView: View {
             }
             .onAppear {
                 scrollInstantly(proxy, to: topAnchorID, anchor: .top)
+            }
+            .onChange(of: router.resetToken) { _, _ in
+                if isInFloatingPanel {
+                    scrollInstantly(proxy, to: topAnchorID, anchor: .top)
+                }
             }
             .onChange(of: router.presentationToken) { _, _ in
                 scrollInstantly(proxy, to: topAnchorID, anchor: .top)
@@ -551,6 +565,10 @@ struct ClipboardHistoryView: View {
 
     // MARK: - Actions & Helpers
 
+    private func focusSearchField() {
+        isSearchFocused = true
+    }
+
     private func reloadItems(selectFirst: Bool = false) {
         items = (try? store.fetch(query: query, filterType: filter.contentType, limit: 250)) ?? []
         let ordered = displayedItems
@@ -651,6 +669,9 @@ struct ClipboardHistoryView: View {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.targetsFloatingPanel(isInFloatingPanel) else { return event }
             guard !isInFloatingPanel || router.route == .clipboard else { return event }
+            if let tv = (event.window ?? NSApp.keyWindow)?.firstResponder as? NSTextView, tv.hasMarkedText() {
+                return event
+            }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
             if mods.contains(.command) {

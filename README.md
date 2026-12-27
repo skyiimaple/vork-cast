@@ -33,7 +33,7 @@
 ## 工程结构
 
 ```text
-vorkcast/
+vork-cast/
 ├── Package.swift
 ├── Resources/
 │   └── Info.plist
